@@ -53,16 +53,22 @@ async def api_scan():
 async def api_analyze():
     if not last_scan_result:
         return JSONResponse({"error": "Run a scan first"}, status_code=400)
-    result = brain.analyze(last_scan_result)
-    return {"analysis": result}
+    try:
+        result = brain.analyze(last_scan_result)
+        return {"analysis": result}
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
 
 
 @app.post("/api/chat")
 async def api_chat(request: Request):
     body = await request.json()
     message = body.get("message", "")
-    reply = brain.chat(message, last_scan_result if last_scan_result else None)
-    return {"reply": reply}
+    try:
+        reply = brain.chat(message, last_scan_result if last_scan_result else None)
+        return {"reply": reply}
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
 
 
 @app.post("/api/generate-content")
@@ -70,8 +76,11 @@ async def api_generate_content(request: Request):
     body = await request.json()
     platform = body.get("platform", "")
     topic = body.get("topic", "")
-    content = brain.generate_content(platform, topic)
-    return {"content": content}
+    try:
+        content = brain.generate_content(platform, topic)
+        return {"content": content}
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
 
 
 @app.get("/api/config")
