@@ -8,7 +8,12 @@ CONFIG_FILE = Path(__file__).parent / "config.json"
 DEFAULT_CONFIG = {
     "website": "",
     "autonomy_level": 1,
+    "llm_provider": "anthropic",
     "anthropic_api_key": "",
+    "ollama": {
+        "base_url": "http://localhost:11434",
+        "model": "llama3",
+    },
     "analytics": {
         "google_analytics": {"enabled": False, "property_id": "", "credentials_file": ""},
         "search_console": {"enabled": False, "site_url": "", "credentials_file": ""},

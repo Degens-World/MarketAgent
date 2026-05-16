@@ -11,7 +11,7 @@ def main():
     else:
         print("\nHow would you like to run MarketAgent?")
         print("  1  CLI (terminal dashboard)")
-        print("  2  Web UI (browser dashboard at localhost:8080)")
+        print("  2  Web UI (browser dashboard at localhost:3333)")
         choice = input("\nChoice [1/2]: ").strip()
         mode = "cli" if choice == "1" else "web"
 
@@ -20,7 +20,7 @@ def main():
         run_cli()
     else:
         from ui.web.app import run_web
-        print("\nStarting web UI at http://localhost:8080")
+        print("\nStarting web UI at http://localhost:3333")
         print("Press Ctrl+C to stop.\n")
         run_web()
 

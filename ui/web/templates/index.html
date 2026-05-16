@@ -204,8 +204,6 @@
         <h2>General Settings</h2>
         <label>Website URL</label>
         <input type="text" id="s-website" placeholder="https://yoursite.com">
-        <label>Anthropic API Key</label>
-        <input type="password" id="s-api-key" placeholder="sk-ant-...">
         <label>Autonomy Level</label>
         <select id="s-autonomy">
           <option value="0">0 — Manual (recommendations only)</option>
@@ -214,6 +212,36 @@
           <option value="3">3 — Full auto</option>
         </select>
         <button class="btn accent" onclick="saveSettings()">Save Settings</button>
+      </div>
+
+      <div class="card">
+        <h2>AI Provider</h2>
+        <label>Provider</label>
+        <select id="s-provider" onchange="toggleProviderFields()">
+          <option value="anthropic">Claude (Anthropic)</option>
+          <option value="ollama">Ollama (local)</option>
+        </select>
+
+        <div id="anthropic-fields">
+          <label>Anthropic API Key</label>
+          <input type="password" id="s-api-key" placeholder="sk-ant-...">
+        </div>
+
+        <div id="ollama-fields" style="display:none;">
+          <label>Ollama Base URL</label>
+          <input type="text" id="s-ollama-url" placeholder="http://localhost:11434">
+          <label>Model</label>
+          <div style="display:flex; gap:8px; margin-bottom:12px;">
+            <input type="text" id="s-ollama-model" placeholder="llama3" style="margin-bottom:0;">
+            <button class="btn secondary" onclick="fetchOllamaModels()" style="flex-shrink:0;">Detect</button>
+          </div>
+          <div id="ollama-model-list" style="display:none;">
+            <label>Available models</label>
+            <select id="s-ollama-model-select" onchange="document.getElementById('s-ollama-model').value=this.value"></select>
+          </div>
+          <div id="ollama-status" style="font-size:0.8rem; color:var(--muted);"></div>
+        </div>
+        <button class="btn accent" onclick="saveSettings()">Save AI Settings</button>
       </div>
 
       <div class="card">
@@ -356,11 +384,47 @@ async function loadPlatforms() {
   renderList(data.social, 'social-platforms-list');
 }
 
+function toggleProviderFields() {
+  const provider = document.getElementById('s-provider').value;
+  document.getElementById('anthropic-fields').style.display = provider === 'anthropic' ? 'block' : 'none';
+  document.getElementById('ollama-fields').style.display = provider === 'ollama' ? 'block' : 'none';
+}
+
+async function fetchOllamaModels() {
+  const statusEl = document.getElementById('ollama-status');
+  const listEl = document.getElementById('ollama-model-list');
+  statusEl.textContent = 'Detecting models...';
+  try {
+    const r = await fetch('/api/ollama/models');
+    const data = await r.json();
+    if (data.available && data.models.length > 0) {
+      const select = document.getElementById('s-ollama-model-select');
+      select.innerHTML = data.models.map(m => `<option value="${m}">${m}</option>`).join('');
+      listEl.style.display = 'block';
+      statusEl.textContent = `Found ${data.models.length} model(s).`;
+    } else {
+      statusEl.textContent = 'No models found — is Ollama running?';
+      listEl.style.display = 'none';
+    }
+  } catch(e) {
+    statusEl.textContent = 'Could not connect to Ollama.';
+  }
+}
+
 async function loadSettings() {
   const r = await fetch('/api/config');
   const config = await r.json();
   document.getElementById('s-website').value = config.website || '';
   document.getElementById('s-autonomy').value = config.autonomy_level ?? 1;
+
+  // Provider
+  const provider = config.llm_provider || 'anthropic';
+  document.getElementById('s-provider').value = provider;
+  toggleProviderFields();
+  if (config.ollama) {
+    document.getElementById('s-ollama-url').value = config.ollama.base_url || 'http://localhost:11434';
+    document.getElementById('s-ollama-model').value = config.ollama.model || 'llama3';
+  }
 
   // Ad settings
   const adEl = document.getElementById('ad-settings');
@@ -389,6 +453,17 @@ async function saveSettings() {
   const config = await (await fetch('/api/config')).json();
   config.website = document.getElementById('s-website').value.trim();
   config.autonomy_level = parseInt(document.getElementById('s-autonomy').value);
+  config.llm_provider = document.getElementById('s-provider').value;
+
+  if (config.llm_provider === 'ollama') {
+    config.ollama = {
+      base_url: document.getElementById('s-ollama-url').value.trim() || 'http://localhost:11434',
+      model: document.getElementById('s-ollama-model').value.trim() || 'llama3',
+    };
+  } else {
+    const apiKey = document.getElementById('s-api-key').value.trim();
+    if (apiKey) config.anthropic_api_key = apiKey;
+  }
 
   Object.keys(config.ads || {}).forEach(key => {
     const cb = document.getElementById(`ads-${key}-enabled`);
@@ -398,9 +473,6 @@ async function saveSettings() {
     const cb = document.getElementById(`social-${key}-enabled`);
     if (cb) config.social[key].enabled = cb.checked;
   });
-
-  const apiKey = document.getElementById('s-api-key').value.trim();
-  if (apiKey) config.anthropic_api_key = apiKey;
 
   await fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(config)});
   document.getElementById('site-label').textContent = config.website || 'No website set';

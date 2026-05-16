@@ -34,9 +34,31 @@ def setup_wizard(config: dict) -> dict:
     console.print("\n[bold yellow]First-time setup[/bold yellow]\n")
 
     config["website"] = Prompt.ask("Enter your website URL", default=config.get("website", ""))
-    config["anthropic_api_key"] = Prompt.ask(
-        "Anthropic API key", default=config.get("anthropic_api_key", ""), password=True
-    )
+
+    console.print("\n[bold]AI Provider[/bold]")
+    console.print("  [cyan]1[/cyan] — Claude (Anthropic API)")
+    console.print("  [cyan]2[/cyan] — Ollama (local)")
+    provider_choice = Prompt.ask("Choose provider", choices=["1", "2"], default="1")
+
+    if provider_choice == "1":
+        config["llm_provider"] = "anthropic"
+        config["anthropic_api_key"] = Prompt.ask(
+            "Anthropic API key", default=config.get("anthropic_api_key", ""), password=True
+        )
+    else:
+        config["llm_provider"] = "ollama"
+        from agent.brain import _OllamaBackend
+        default_url = config.get("ollama", {}).get("base_url", "http://localhost:11434")
+        ollama_url = Prompt.ask("Ollama base URL", default=default_url)
+        models = _OllamaBackend.list_models(ollama_url)
+        if models:
+            console.print(f"  Available models: [cyan]{', '.join(models)}[/cyan]")
+            default_model = models[0]
+        else:
+            console.print("  [yellow]Could not connect to Ollama — make sure it's running.[/yellow]")
+            default_model = config.get("ollama", {}).get("model", "llama3")
+        ollama_model = Prompt.ask("Model name", default=default_model)
+        config["ollama"] = {"base_url": ollama_url, "model": ollama_model}
 
     console.print("\n[bold]Autonomy level[/bold]")
     for level, label in AUTONOMY_LABELS.items():

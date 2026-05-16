@@ -110,5 +110,19 @@ async def api_platforms():
     return {"ads": ads, "social": social}
 
 
-def run_web(host: str = "0.0.0.0", port: int = 8080):
+@app.get("/api/ollama/models")
+async def api_ollama_models():
+    from agent.brain import _OllamaBackend
+    config = load_config()
+    base_url = config.get("ollama", {}).get("base_url", "http://localhost:11434")
+    models = _OllamaBackend.list_models(base_url)
+    return {"models": models, "available": len(models) > 0}
+
+
+@app.get("/api/provider")
+async def api_provider():
+    return {"provider": brain.provider_info()}
+
+
+def run_web(host: str = "0.0.0.0", port: int = 3333):
     uvicorn.run(app, host=host, port=port)
